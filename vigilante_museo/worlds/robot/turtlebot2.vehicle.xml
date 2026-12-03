@@ -1,0 +1,27 @@
+<vehicle:class name="turtlebot2_fotos">
+  <!-- Dimensiones del montaje y masas aproximadas. Ver README.md. -->
+  <dynamics class="differential">
+    <l_wheel pos="0 0.115" mass="0.2" width="0.020" diameter="0.07" />
+    <r_wheel pos="0 -0.115" mass="0.2" width="0.020" diameter="0.07" />
+    <chassis mass="9.6" zmin="0.008" zmax="0.81578">
+      <shape>
+        <pt>0.225 -0.13</pt>
+        <pt>0.225 0.13</pt>
+        <pt>0.13 0.185</pt>
+        <pt>-0.13 0.185</pt>
+        <pt>-0.185 0.13</pt>
+        <pt>-0.185 -0.13</pt>
+        <pt>-0.13 -0.185</pt>
+        <pt>0.13 -0.185</pt>
+      </shape>
+    </chassis>
+    <controller class="twist_ideal"><V>0</V><W>0</W></controller>
+  </dynamics>
+  <friction class="default"><mu>0.8</mu></friction>
+  <visual>
+    <model_uri>${MVSIM_CURRENT_FILE_DIRECTORY}/turtlebot2.dae</model_uri>
+    <model_scale>1.0</model_scale>
+    <model_roll>90</model_roll>
+    <model_cull_faces>NONE</model_cull_faces>
+  </visual>
+</vehicle:class>

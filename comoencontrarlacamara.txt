@@ -1,0 +1,12 @@
+turtlebot@turtlebot:~$ cd ros2_ws
+turtlebot@turtlebot:~/ros2_ws$ cd src/
+turtlebot@turtlebot:~/ros2_ws/src$ ls
+ThirdParty  kobuki  kobuki-mod  mjpeg_cam  robot_camarero  urg_node2
+turtlebot@turtlebot:~/ros2_ws/src$ source  ../install/setup.bash 
+turtlebot@turtlebot:~/ros2_ws/src$ ros2 run mjpeg_cam 
+usage: ros2 run [-h] [--prefix PREFIX] package_name executable_name ...
+ros2 run: error: the following arguments are required: executable_name, argv
+turtlebot@turtlebot:~/ros2_ws/src$ ros2 run mjpeg_cam mjpeg_cam_node 
+[INFO] [1796034234.075205779] [mjpeg_cam]: Sin calibración: no se publica camera_info
+[INFO] [1796034234.629498149] [mjpeg_cam]: Cámara: UVC Camera (046d:0825) (/dev/video0, driver uvcvideo)
+

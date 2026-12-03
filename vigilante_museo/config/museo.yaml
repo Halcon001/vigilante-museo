@@ -1,0 +1,42 @@
+# Configuración del museo simulado (worlds/museo.world.xml).
+#
+# Todas las coordenadas están en el frame map, en metros. El mapa se ha generado a
+# partir del mundo (ros2 run vigilante_museo generar_mapa), así que coinciden con
+# las coordenadas del mundo de mvsim.
+#
+# Para el robot real, copiad config/laboratorio.yaml y rellenadlo con puntos de
+# vuestro mapa (en rviz2: herramienta "Publish Point" y ros2 topic echo /clicked_point).
+
+# Debe coincidir con <init_pose> del robot en worlds/museo.world.xml
+# (simulacion.launch.py lo usa para la pose del robot y para la pose inicial de AMCL).
+pose_inicial: {x: -6.5, y: 0.0, yaw_grados: 0.0}
+
+# Ruta de la patrulla, en orden. Al acabar, vuelve a empezar por el primero.
+# Si un punto tiene "obra", el robot se para allí mirando a la obra y comprueba que
+# su marcador ArUco sigue en su sitio. Ponedlo a ~1,2 m de la cartela, mirándola.
+ruta:
+  - {x: -3.0, y: 0.0, yaw_grados: 180, obra: el_pensador}
+  - {x: 5.0, y: 3.7, yaw_grados: 90, obra: la_gioconda}
+  - {x: 7.0, y: 1.0, yaw_grados: 180}
+  - {x: 5.0, y: -3.7, yaw_grados: -90, obra: el_grito}
+  - {x: 7.0, y: -4.0, yaw_grados: 180}
+  - {x: -6.0, y: -3.5, yaw_grados: 90}
+  - {x: -6.0, y: 3.5, yaw_grados: 0}
+
+# Obras del museo.
+#   marcador: id del marcador ArUco de su cartela (diccionario DICT_4X4_50)
+#   posicion: dónde está la obra (para pintarla en rviz2 y situar los avisos)
+#   zona:     círculo protegido. De día (museo abierto) se avisa si un visitante entra
+obras:
+  el_pensador:
+    marcador: 0
+    posicion: {x: -4.5, y: 0.0}
+    zona: {x: -4.5, y: 0.0, radio: 1.1}
+  la_gioconda:
+    marcador: 1
+    posicion: {x: 5.0, y: 4.95}
+    zona: {x: 5.0, y: 4.3, radio: 0.9}
+  el_grito:
+    marcador: 2
+    posicion: {x: 5.0, y: -4.95}
+    zona: {x: 5.0, y: -4.3, radio: 0.9}

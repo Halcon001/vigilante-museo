@@ -1,0 +1,17 @@
+# slam_toolbox para mapear con el Turtlebot real (modo multi-máquina)
+# Uso: ros2 launch slam_toolbox online_async_launch.py slam_params_file:=./slam_robot.yaml use_sim_time:=false
+slam_toolbox:
+  ros__parameters:
+    use_sim_time: false
+    mode: mapping
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_link
+    scan_topic: /scan_filtered      # el láser del robot real
+    resolution: 0.05
+    max_laser_range: 10.0           # Hokuyo UST-10LX
+    minimum_travel_distance: 0.2    # nuevo nodo del grafo cada 20 cm...
+    minimum_travel_heading: 0.2     # ... o cada ~11 grados de giro
+    transform_publish_period: 0.02
+    map_update_interval: 2.0
+    do_loop_closing: true
