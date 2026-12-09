@@ -1,22 +1,24 @@
-# Paquete `vigilante_museo`
+# Vigilante del museo
 
-Paquete ROS 2 Jazzy que consolida percepción, navegación, patrulla y alertas del
-vigilante. Los drivers del Turtlebot siguen ejecutándose en el robot; la
-percepción YOLO, Nav2 y la coordinación se pueden ejecutar en el portátil.
+Paquete ROS 2 Jazzy que integra detección visual, navegación, patrulla y alertas.
+Los drivers de la base, la cámara y el láser corren en el robot; YOLO, Nav2 y la
+coordinación pueden correr en el portátil.
 
 ```text
-cámara + láser → detector YOLO → comportamiento visual
-                                     ├─ persona fuera de horario → pausa la patrulla
-                                     └─ ropa negra confirmada → gestor de alerta
-
-AMCL + Nav2 ← árbol de comportamiento → ruta por pasillos y cuadros
+cámara + láser → detector → comportamiento visual
+                              ├─ persona fuera de horario → pausa de patrulla
+                              └─ ropa oscura confirmada → gestor de alertas
+AMCL + Nav2 ← árbol de comportamiento → ruta compartida
 ```
 
-## Requisitos e interfaces
+La detección de ropa oscura es una señal visual, no una identificación de
+conducta delictiva.
 
-ROS 2 Jazzy, Nav2, SLAM Toolbox, `py_trees_ros` y los drivers de Kobuki y láser
-deben estar instalados donde corresponda. Para MVSim instala también
-`ros-jazzy-mvsim`; Gazebo es opcional. En Ubuntu 24.04:
+## Requisitos e instalación
+
+Se necesita Ubuntu 24.04, ROS 2 Jazzy, `colcon`, Nav2, SLAM Toolbox y
+`py_trees_ros`. Para la simulación con MVSim instala también `mvsim`; Gazebo es
+opcional. Los drivers físicos de Kobuki, cámara y láser se instalan en el robot.
 
 ```bash
 sudo apt install ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox \
@@ -28,19 +30,16 @@ sudo apt install ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox \
   -r vigilante_museoPKG/requirements.txt
 ```
 
-Los drivers se ejecutan por separado y deben proporcionar:
+Usa `/usr/bin/python3` y desactiva Conda antes de cargar ROS:
 
-- `/scan` (`sensor_msgs/LaserScan`), `/odom` y TF `odom -> base_link`.
-- Control de ruedas desde `/cmd_vel`.
-- TF estática desde `base_link` al frame del láser y a los frames de cámara.
-- Cámara publicando imágenes comprimidas en `/image_raw/compressed` y láser en
-  `/scan_filtered` (son argumentos del launch y pueden cambiarse).
-- Para el detector YOLO: paquetes Python `ultralytics`, `opencv-python` y
-  `numpy`, además de los paquetes ROS declarados en `package.xml`.
+```bash
+conda deactivate 2>/dev/null
+source /opt/ros/jazzy/setup.bash
+```
 
-El detector puede descargar `yolov8n-seg.pt` al ejecutarse por primera vez si no
-está disponible localmente. Si faltan mensajes del detector, el ejecutor de
-waypoints espera y no envía objetivos de movimiento.
+El detector puede descargar `yolov8n-seg.pt` la primera vez que se ejecuta. Para
+comprobar el entorno también está disponible `bash comprobar_entorno.sh` desde
+la raíz del repositorio.
 
 ## Compilar
 
@@ -52,119 +51,226 @@ colcon build --symlink-install --base-paths vigilante_museoPKG
 source install/setup.bash
 ```
 
-## Crear un mapa
+## Drivers del robot
 
-Arranca primero los drivers. Conduce el robot despacio y bajo supervisión:
-
-```bash
-ros2 launch vigilante_museo mapping.launch.py
-```
-
-Cuando SLAM Toolbox haya cubierto la zona, guarda el mapa:
+El robot y el portátil deben usar el mismo `ROS_DOMAIN_ID`. Inicia los drivers
+en el robot, cada uno en una terminal:
 
 ```bash
-mkdir -p ~/maps
-ros2 run nav2_map_server map_saver_cli -f ~/maps/museo
+# Base Kobuki
+ros2 launch kobuki kobuki.launch.py
+
+# Cámara comprimida
+cd ~/ros2_ws && source install/setup.bash
+ros2 run mjpeg_cam mjpeg_cam_node
+
+# Láser
+ros2 launch urg_node2 urg_node2.launch.py scan_topic_name:=scan_filtered
+
+# TF del láser; publícala solo si no existe ya
+ros2 run tf2_ros static_transform_publisher \
+  0 0 0 1 0 0 0 base_link laser
 ```
 
-Se generan `~/maps/museo.yaml` y la imagen del mapa. Durante el mapeado, la
-conducción debe venir de una herramienta de teleoperación independiente; este
-paquete no pone en marcha un controlador de movimiento en ese modo.
+La cámara debe publicar `/image_raw/compressed`, el láser `/scan_filtered`, y
+Nav2 debe recibir `/odom`, TF `odom -> base_link` y control por `/cmd_vel`.
 
-## Lanzamiento integrado en el robot real
+## Modos de ejecución
 
-Primero inicia en el robot la base, la cámara, el láser y sus TF. El portátil y
-el robot deben compartir el mismo `ROS_DOMAIN_ID`. Desde el portátil:
+### Detector, alertas y teleoperación
+
+Con los drivers activos, desde el portátil y la raíz del workspace:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=4
+ros2 launch vigilante_museo bringup.launch.py ventana:=false
+```
+
+Este modo inicia detector, comportamiento visual y gestor de alertas, pero no
+Nav2 ni la patrulla. Para conducir manualmente, ejecuta en otra terminal:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+export ROS_DOMAIN_ID=4
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+### Sistema integrado con patrulla
+
+Primero inicia los drivers y configura/localiza el robot en el mapa. Después:
 
 ```bash
 ros2 launch vigilante_museo mission.launch.py \
   fuera_de_horario:=true casa:=true
 ```
 
-`mission.launch.py` arranca el detector, AMCL/Nav2, el comportamiento visual, la
-transformación de posiciones al mapa, el gestor de alertas y el árbol de
-patrulla. `casa:=true` solo debe usarse si el robot está físicamente en la pose
-CASA definida en `config/patrulla.json`; en otro caso fija la pose inicial en
-RViz (`use_rviz:=true`).
+`casa:=true` solo corresponde si el robot está en la pose CASA de
+[`config/patrulla.json`](./config/patrulla.json). Si no, usa RViz para fijar su
+pose (`use_rviz:=true`, `casa:=false`). `fuera_de_horario` es manual; no hay una
+agenda automática. Fuera de horario, cualquier persona válida pausa la patrulla
+y cancela el objetivo actual. Al desaparecer la detección, se reanuda en el
+mismo waypoint. La ropa oscura confirmada durante cinco imágenes activa la
+alerta. Si se pierde el flujo visual, la patrulla se detiene por seguridad.
 
-`fuera_de_horario` es un modo manual (por defecto `false`); todavía no hay horas
-de apertura configuradas por reloj. Fuera de horario, cualquier persona válida
-pausa la patrulla y cancela el objetivo actual. Cuando deja de detectarse, se
-reanuda en el mismo punto. La ropa negra confirmada durante cinco imágenes activa
-la alerta de la base Kobuki y el topic de mensaje. Durante el horario de apertura
-no se pausa por presencia ni se activa esa alerta. Si se pierde el flujo de
-detecciones, la patrulla se detiene por seguridad.
+No ejecutes `bt_guardia` directamente junto con `mission.launch.py` ni inicies
+otro controlador de Nav2: ambos podrían enviar objetivos simultáneamente.
 
-`mission.launch.py` es el controlador recomendado. No ejecutes a la vez
-`seguir_waypoints`, `bt_guardia` ni otro controlador de Nav2: todos pueden enviar
-objetivos de movimiento.
+### Crear un mapa
 
-## Detección visual y alerta
-
-`detector_personas.launch.py` ejecuta YOLO sobre las imágenes y publica
-información JSON en `/persona/info`. Por defecto, considera oscuro un píxel
-cuyo brillo HSV es inferior a 70 (`v_negro`) y activa `ropa_negra` cuando la
-fracción de píxeles oscuros alcanza el 60 % (`frac_negro`) en las partes
-visibles de la ropa. Para ajustar el umbral:
+Con los drivers activos, inicia SLAM:
 
 ```bash
-ros2 launch vigilante_museo detector_personas.launch.py frac_negro:=0.6
+ros2 launch vigilante_museo mapping.launch.py
 ```
 
-`comportamiento_vision` consume `/persona/info` y publica presencia en
-`/behavior/person_detected`. Fuera del horario de apertura, el ejecutor pausa
-ante cualquier persona válida. Si además se detecta `ropa_negra` durante cinco
-imágenes consecutivas, `comportamiento_vision` publica `true` en
-`/behavior/dark_clothing_alert`; la alerta vuelve a `false` cuando deja de
-confirmarse. Durante el horario de apertura no se activa la alerta por ropa
-oscura. `gestor_alerta` reacciona al flanco de activación y publica el texto en
-`/alerta/mensaje`, además de emitir pitidos si está disponible
-`kobuki_ros_interfaces`. También ofrece el servicio `/alerta/activar`. La alerta
-es una indicación neutral de ropa oscura, no una identificación de conducta
-delictiva, y no sustituye un paro de emergencia físico.
+Conduce bajo supervisión y guarda el mapa cuando cubra la zona:
 
-`posicion_persona_mapa` transforma `/persona/posicion` desde `base_link` al
-frame `map` y publica `/persona/posicion_mapa`.
+```bash
+mkdir -p ~/maps
+ros2 run nav2_map_server map_saver_cli -f ~/maps/museo
+```
+
+La conducción durante el mapeado debe venir de una herramienta de teleoperación;
+este lanzamiento no inicia un controlador de movimiento.
+
+## Detector e interfaces
+
+`detector_personas.launch.py` ejecuta YOLO y publica una detección JSON por
+imagen en `/persona/info`.
+
+| Topic | Tipo | Contenido |
+|---|---|---|
+| `/persona/detectada` | `std_msgs/Bool` | Si hay una persona válida en la imagen. |
+| `/persona/info` | `std_msgs/String` | Lista JSON con las detecciones. |
+| `/persona/posicion` | `geometry_msgs/PointStamped` | Persona más cercana, en `base_link`. |
+| `/persona/imagen` | `sensor_msgs/Image` | Imagen con las cajas de detección. |
+| `/behavior/person_detected` | `std_msgs/Bool` | Presencia para el árbol de patrulla. |
+| `/behavior/dark_clothing_alert` | `std_msgs/Bool` | Alerta confirmada fuera de horario. |
+| `/persona/posicion_mapa` | `geometry_msgs/PointStamped` | Posición transformada a `map`. |
+| `/alerta/mensaje` | `std_msgs/String` | Texto de alerta. |
+
+Ejemplo de `/persona/info`:
+
+```json
+[
+  {
+    "caja": [312, 40, 455, 479],
+    "conf": 0.87,
+    "valida": true,
+    "ropa_negra": true,
+    "frac_negro": 0.82,
+    "distancia": 1.85,
+    "fuente_distancia": "laser",
+    "angulo_grados": -5.2
+  }
+]
+```
+
+Filtra las detecciones por `valida`. `distancia` puede ser `null`; el ángulo es
+0° hacia delante, positivo a la izquierda y negativo a la derecha.
+`posicion_persona_mapa` transforma `/persona/posicion` cuando existe una TF
+disponible.
+
+El detector considera oscuro un píxel si su brillo HSV es inferior a
+`v_negro` (70 por defecto). `ropa_negra` se activa cuando la fracción de píxeles
+oscuros alcanza `frac_negro` (0.6 por defecto) en las partes visibles de la
+ropa. La patrulla pausa ante cualquier persona fuera de horario; la alerta por
+ropa oscura requiere cinco imágenes consecutivas por defecto.
+
+Parámetros habituales de `detector_personas.launch.py`:
+
+| Parámetro | Por defecto | Uso |
+|---|---:|---|
+| `topic_rgb` | `/image_raw/compressed` | Topic de imagen. |
+| `topic_scan` | `/scan_filtered` | Topic del láser. |
+| `topic_depth` | `none` | Topic de profundidad si existe. |
+| `ventana` | `true` | Mostrar la ventana de detección. |
+| `confianza` | `0.35` | Umbral de confianza YOLO. |
+| `v_negro` | `70` | Umbral de brillo HSV. |
+| `frac_negro` | `0.6` | Fracción mínima de píxeles oscuros. |
+| `distancia_max` | `6.0` | Distancia máxima para considerar válida la persona. |
+| `offset_camara_grados` | `0.0` | Corrección angular de la cámara. |
+| `cada_n_imagenes` | `1` | Procesar una de cada N imágenes. |
+
+En `mission.launch.py` y `bringup.launch.py`, ajusta la confirmación con
+`imagenes_seguidas:=8`. La simulación usa cinco imágenes. El servicio manual
+`/alerta/activar` también está disponible; la alerta visual publica su mensaje y
+activa los pitidos si `kobuki_ros_interfaces` está disponible.
 
 ## Simulación
 
-Los mundos de MVSim y Gazebo, el mapa y los parámetros Nav2 están incluidos en el
-paquete. Para iniciar la simulación con MVSim:
+Los mapas, mundos y parámetros Nav2 de MVSim y Gazebo están incluidos:
 
 ```bash
 ros2 launch vigilante_museo simulation.launch.py \
   simulador:=mvsim fuera_de_horario:=true
 ```
 
-Para Gazebo, añade `simulador:=gazebo`; para abrir las interfaces gráficas,
-`headless:=false use_rviz:=true`. La simulación usa el dominio ROS 30 aislado.
-El nodo `/vision_simulada` genera detecciones de prueba; se puede simular una
-persona oscura así:
+Para Gazebo, añade `simulador:=gazebo`; para las interfaces gráficas,
+`headless:=false use_rviz:=true`. La simulación usa `ROS_DOMAIN_ID=30`. Desde
+otra terminal del mismo equipo, establece también:
 
 ```bash
+export ROS_DOMAIN_ID=30
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ros2 param set /vision_simulada persona_detectada true
 ros2 param set /vision_simulada ropa_negra true
 ```
 
-Para retirar la persona, establece `persona_detectada` a `false`. La ruta y la
-pose CASA se comparten entre la patrulla real y la simulación en
-[`config/patrulla.json`](./config/patrulla.json). La patrulla se detiene unos
-segundos en cada waypoint de tipo `cuadro`; todavía no verifica el estado del
-cuadro mediante ArUco.
+Para retirar la detección, establece `persona_detectada` a `false`.
 
-## Componentes principales
+## Añadir un nodo propio
 
-| Archivo | Responsabilidad |
+Un nodo adicional puede suscribirse a los topics ROS sin importar el detector:
+
+```python
+import json
+
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class MiNodo(Node):
+    def __init__(self):
+        super().__init__('mi_nodo')
+        self.create_subscription(String, '/persona/info', self.procesar, 10)
+
+    def procesar(self, mensaje):
+        personas = [
+            persona for persona in json.loads(mensaje.data)
+            if persona.get('valida') is True
+        ]
+        if personas:
+            self.get_logger().info(f'{len(personas)} persona(s) válida(s)')
+```
+
+Para instalarlo en el paquete, añade su `console_script` en `setup.py`, sus
+dependencias en `package.xml` y el nodo al launch correspondiente. No añadas un
+segundo `comportamiento_vision` al mismo launch: duplicaría las publicaciones.
+
+## Límites y solución de problemas
+
+- `fuera_de_horario` se establece manualmente; no hay horario automático.
+- La patrulla se detiene en waypoints de tipo `cuadro`, pero aún no los valida
+  con ArUco.
+- Falta `/persona/posicion` o su distancia: comprueba cámara, láser, TF y
+  `ROS_DOMAIN_ID`.
+- `Package 'vigilante_museo' not found`: carga `install/setup.bash` en esa
+  terminal.
+- Faltan `rclpy` o `cv_bridge`: desactiva Conda y usa `/usr/bin/python3`.
+- El modelo no está disponible: permite la descarga inicial de
+  `yolov8n-seg.pt` o instala el archivo localmente.
+
+## Archivos principales
+
+| Ruta | Función |
 |---|---|
-| [`launch/mission.launch.py`](./launch/mission.launch.py) | Arranque integrado para detector, Nav2, comportamiento, alertas y patrulla real. |
-| [`launch/simulation.launch.py`](./launch/simulation.launch.py) | Arranca el museo en MVSim o Gazebo con detecciones simuladas. |
-| [`launch/mapping.launch.py`](./launch/mapping.launch.py) | Inicia SLAM Toolbox con los frames y el topic de láser configurados. |
-| [`launch/navigation.launch.py`](./launch/navigation.launch.py) | Inicia AMCL, Nav2, el comportamiento visual y RViz opcional. |
-| [`launch/detector_personas.launch.py`](./launch/detector_personas.launch.py) | Ejecuta el detector YOLO sobre la cámara y calcula la fracción de ropa oscura. |
-| [`vigilante_museo/seguir_waypoints.py`](./vigilante_museo/seguir_waypoints.py) | Carga waypoints y supervisa el recorrido ante personas o pérdida de detecciones. |
-| [`vigilante_museo/bt_guardia.py`](./vigilante_museo/bt_guardia.py) | Árbol de comportamiento: patrulla, inspección de paradas y pausa/reanudación. |
-| [`vigilante_museo/comportamiento_vision.py`](./vigilante_museo/comportamiento_vision.py) | Publica presencia y alerta de ropa oscura confirmada. |
-| [`vigilante_museo/gestor_alerta.py`](./vigilante_museo/gestor_alerta.py) | Emite el mensaje y los pitidos ante la alerta visual confirmada. |
-| [`vigilante_museo/posicion_persona_mapa.py`](./vigilante_museo/posicion_persona_mapa.py) | Transforma la posición detectada al frame del mapa. |
-| [`config/patrulla.json`](./config/patrulla.json) | Pose CASA y ruta común para patrulla y simulación. |
-| [`maps/`](./maps) y [`simulation/`](./simulation) | Mapas, mundos y parámetros de los simuladores. |
+| [`launch/mission.launch.py`](./launch/mission.launch.py) | Sistema integrado con patrulla real. |
+| [`launch/bringup.launch.py`](./launch/bringup.launch.py) | Detector, comportamiento visual y alertas. |
+| [`launch/simulation.launch.py`](./launch/simulation.launch.py) | Simulación MVSim/Gazebo. |
+| [`launch/mapping.launch.py`](./launch/mapping.launch.py) | SLAM Toolbox. |
+| [`vigilante_museo/bt_guardia.py`](./vigilante_museo/bt_guardia.py) | Patrulla, pausas y reanudación. |
+| [`config/patrulla.json`](./config/patrulla.json) | Pose CASA y ruta compartida. |
+| [`maps/`](./maps) y [`simulation/`](./simulation) | Mapas, mundos y parámetros de simulación. |

@@ -7,8 +7,8 @@ Lanza en paralelo, desde el paquete:
                                                       /behavior/dark_clothing_alert
   - gestor_alerta          (mensaje + pitidos de alerta)
 
-NO lanza Nav2, mapa, AMCL ni seguir_waypoints (todavía no se usan). El robot se mueve
-con teleoperación en otra terminal:
+NO lanza Nav2, mapa, AMCL ni la patrulla integrada. El robot se mueve con
+teleoperación en otra terminal:
 
     ros2 run teleop_twist_keyboard teleop_twist_keyboard
 

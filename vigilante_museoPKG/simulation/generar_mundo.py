@@ -7,7 +7,7 @@ Genera los mundos de simulación a partir de mapa_pasillos_limpio.pgm:
 Los mundos usan las mismas coordenadas que el frame "map", así que los waypoints de
 bt_guardia.py y la pose CASA valen tal cual en la simulación.
 
-    python3 simulacion/generar_mundo.py          (lo llama lanzar_simulacion.sh si falta)
+    python3 vigilante_museoPKG/simulation/generar_mundo.py
 
 Los huecos pequeños de las paredes del mapa (el láser no las vio enteras) se cierran
 para que el láser simulado no vea a través de ellas.

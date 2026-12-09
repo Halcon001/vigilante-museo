@@ -73,7 +73,7 @@ command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,driver_version -
   | sed 's/^/  [INFO]  /' || aviso "sin nvidia-smi (driver NVIDIA no instalado o sin GPU): YOLO irá en CPU"
 
 echo "== Modelo YOLO"
-[ -f yolov8n.pt ] && ok "yolov8n.pt en esta carpeta" || aviso "yolov8n.pt no está aquí (se descarga solo la primera vez)"
+[ -f yolov8n-seg.pt ] && ok "yolov8n-seg.pt en esta carpeta" || aviso "yolov8n-seg.pt no está aquí (se descarga solo la primera vez)"
 
 echo "== Red (para el Turtlebot: wifi labrobot5-x, IP 192.168.1.XX)"
 ip -4 -o addr show | awk '{print "  [INFO]  "$2" "$4}'

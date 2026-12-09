@@ -46,7 +46,6 @@ setup(
             'posicion_persona_mapa = vigilante_museo.posicion_persona_mapa:main',
             'bt_guardia = vigilante_museo.bt_guardia:main',
             'simulacion_detecciones = vigilante_museo.simulacion_detecciones:main',
-            'seguir_waypoints = vigilante_museo.seguir_waypoints:main',
         ],
     },
 )

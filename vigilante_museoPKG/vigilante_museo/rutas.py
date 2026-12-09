@@ -48,36 +48,3 @@ def cargar_configuracion_patrulla(archivo: Path):
         ruta.append((nombre, tipo, x, y, yaw))
         nombres.add(nombre)
     return pose_casa, ruta
-
-
-def cargar_waypoints(archivo: Path):
-    with archivo.open(encoding='utf-8') as contenido:
-        config = json.load(contenido)
-    if not isinstance(config, dict) or not isinstance(
-        config.get('waypoints'), list
-    ):
-        raise ValueError('El JSON debe contener una lista "waypoints".')
-
-    waypoints = []
-    for indice, waypoint in enumerate(config['waypoints'], start=1):
-        if isinstance(waypoint, dict):
-            x = _numero(waypoint.get('x'), f'Waypoint {indice}.x')
-            y = _numero(waypoint.get('y'), f'Waypoint {indice}.y')
-            yaw = math.radians(
-                _numero(
-                    waypoint.get('yaw_grados', 0.0),
-                    f'Waypoint {indice}.yaw_grados',
-                )
-            )
-        elif isinstance(waypoint, list) and len(waypoint) == 3:
-            x, y, yaw = (
-                _numero(valor, f'Waypoint {indice}')
-                for valor in waypoint
-            )
-        else:
-            raise ValueError(
-                f'Waypoint {indice} debe ser un objeto x/y/yaw_grados '
-                'o una lista [x, y, yaw_rad].'
-            )
-        waypoints.append((x, y, yaw))
-    return waypoints

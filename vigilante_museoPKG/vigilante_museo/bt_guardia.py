@@ -13,8 +13,8 @@ replanifica si la ruta deja de valer (la CPU del robot va justa), da el punto po
 alcanzado si Nav2 falla estando a menos de DIST_LLEGADA y corrige la orientación con
 la acción Spin de Nav2.
 
-Necesita en el robot: base, láser, TF del láser y navegación (robot/lanzar_robot.sh),
-y el robot localizado en el mapa (ver README.md). Se arranca con
+Necesita los drivers de la base y el láser, sus TF, Nav2 activo y el robot localizado
+en el mapa (ver README.md). Se arranca con
     ros2 run vigilante_museo bt_guardia --ros-args -p fuera_de_horario:=true
     ros2 run vigilante_museo bt_guardia --ros-args -p vueltas:=1 -p inicio:=C6 -p casa:=true
 """
@@ -100,7 +100,7 @@ class Patrulla(py_trees.behaviour.Behaviour):
     de estados por punto: IR -> GIRAR -> MIRAR (solo cuadros) -> siguiente punto.
 
     RUNNING mientras patrulla; SUCCESS al terminar las vueltas pedidas (0 = infinitas).
-    Si el árbol la interrumpe (intruso), cancela lo que esté haciendo Nav2 y, al volver,
+    Si el árbol la interrumpe por presencia, cancela lo que esté haciendo Nav2 y, al volver,
     repite el punto en el que estaba."""
 
     def __init__(self, name, ruta, vueltas=0):
@@ -120,8 +120,9 @@ class Patrulla(py_trees.behaviour.Behaviour):
         self.nav = ActionClient(self.node, NavigateToPose, ACCION_NAV2)
         self.spin = ActionClient(self.node, Spin, ACCION_SPIN)
         if not self.nav.wait_for_server(timeout_sec=10.0):
-            raise RuntimeError(f'Servidor de acción {ACCION_NAV2} no disponible: ¿está '
-                               f'lanzada la navegación en el robot (lanzar_robot.sh)?')
+            raise RuntimeError(
+                f'Servidor de acción {ACCION_NAV2} no disponible: ¿está activa Nav2?'
+            )
         self.pub_estado = self.node.create_publisher(
             String, TOPIC_PATRULLA_ESTADO, 10
         )
@@ -215,7 +216,7 @@ class Patrulla(py_trees.behaviour.Behaviour):
     # ---------------- py_trees ----------------
     def initialise(self):
         if self.fase != 'FIN':
-            self._ir()      # al empezar o al volver tras un intruso: repetir el punto
+            self._ir()      # al empezar o tras una pausa: repetir el punto
 
     def update(self):
         if self.fase == 'FIN':
@@ -253,7 +254,7 @@ class Patrulla(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.RUNNING
 
     def terminate(self, new_status):
-        # Interrumpida por el intruso (o Ctrl+C): parar el robot cancelando el goal
+        # Interrumpida por presencia (o Ctrl+C): parar el robot cancelando el goal
         if new_status == py_trees.common.Status.INVALID and self.fase in ('IR', 'GIRAR'):
             self.node.get_logger().info('Interrumpiendo patrulla: cancelando goal de Nav2.')
             self._cancelar()

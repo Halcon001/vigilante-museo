@@ -1,7 +1,0 @@
-# Waypoints de la patrulla en el robot real (frame map, metros y grados).
-# Cambiad estos valores por puntos de VUESTRO mapa (ver cómo sacarlos en las instrucciones).
-# El robot los recorre en orden y al acabar vuelve a empezar.
-waypoints:
-  - {x: 1.0, y: 0.0, yaw_grados: 0}
-  - {x: 2.0, y: 1.0, yaw_grados: 90}
-  - {x: 0.0, y: 1.0, yaw_grados: 180}

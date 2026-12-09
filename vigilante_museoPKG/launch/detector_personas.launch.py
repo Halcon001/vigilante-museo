@@ -9,7 +9,7 @@ Se puede incluir desde otro launch (el del behavior tree, Nav2...) con
 IncludeLaunchDescription para que todo arranque a la vez.
 
 En el robot tiene que estar en marcha: la webcam (mjpeg_cam_node), el láser (urg_node2)
-y la TF base_link -> laser. Ver PRUEBA_CAMARA.md.
+y la TF base_link -> laser. Ver README.md del paquete.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
