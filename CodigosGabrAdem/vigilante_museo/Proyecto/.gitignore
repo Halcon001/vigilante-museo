@@ -1,0 +1,5 @@
+# Modelo de YOLO: se descarga solo la primera vez
+*.pt
+# Logs de las pruebas
+logs/
+__pycache__/

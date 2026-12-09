@@ -1,0 +1,97 @@
+ROBOT VIGILANTE DEL MUSEO - PATRULLA POR WAYPOINTS
+===================================================
+
+Contenido
+---------
+patrulla.py          Nodo de patrulla (se ejecuta en el ORDENADOR, no en el robot)
+crear_nav_params.sh  Crea ~/nav_params_fino.yaml en el ROBOT (zonas rojas finas, etc.)
+lanzar_robot.sh      Lanza base + laser + TF del laser + navegacion en el ROBOT
+ruta_patrulla.png    Mapa completo con la ruta numerada, CASA (verde), cuadros (rojo)
+                     y waypoints de pasillo (azul)
+                     (la flecha indica hacia donde mira el robot)
+casa.png             Detalle de donde colocar el robot al empezar (CASA)
+
+Requisitos
+----------
+- Ubuntu 24.04 + ROS 2 Jazzy con Nav2 (nav2_simple_commander, nav2_bringup).
+- Ordenador en la wifi del laboratorio (labrobot5-x). Si es una maquina virtual,
+  en modo puente (bridged) y arrancada ya conectada a esa wifi.
+- En el robot tiene que estar el mapa: ~/mapa_pasillos_limpio.pgm y .yaml
+  (ya estan en los robots 1 y 4).
+
+1) Configurar el ordenador (una vez)
+------------------------------------
+Usamos un DOMINIO PRIVADO (41), NO el numero del robot: en el dominio del
+robot (4) aparecian nodos de otra base kobuki / TF duplicadas y AMCL tiraba
+todas las lecturas del laser ("queue is full", "earlier than all the data in
+the transform cache") -> el robot se perdia. Con el 41 desaparecio.
+Robot 4 -> IP 192.168.1.8   (robot 1 -> IP 192.168.1.5)
+    echo 'export ROS_DOMAIN_ID=41' >> ~/.bashrc
+    echo 'export ROS_STATIC_PEERS=192.168.1.8' >> ~/.bashrc
+    source ~/.bashrc
+    ping -c2 192.168.1.8        # tiene que responder
+(Si ya teniais otra linea ROS_DOMAIN_ID en el .bashrc, borradla o cambiadla.)
+Comprobar en cualquier terminal: echo $ROS_DOMAIN_ID  -> 41
+
+2) En el robot (ssh turtlebot@192.168.1.8, contrasena del laboratorio)
+-----------------------------------------------------------------------
+Copiar los .sh al robot (desde el ordenador):
+    scp crear_nav_params.sh lanzar_robot.sh turtlebot@192.168.1.8:~/
+Dentro del robot:
+    ./crear_nav_params.sh       # solo la primera vez
+    ./lanzar_robot.sh           # deja esta terminal abierta
+Usad UNA sola sesion ssh para lanzar el robot (con "who" se ven las sesiones
+abiertas). lanzar_robot.sh ya pone el dominio 41 y cierra restos anteriores.
+
+3) RViz en el ordenador
+-----------------------
+    rviz2 -d /opt/ros/jazzy/share/nav2_bringup/rviz/nav2_default_view.rviz
+- LaserScan -> Topic: /scan_filtered
+- (opcional) Add -> By topic -> /patrulla/puntos -> MarkerArray (ver los puntos)
+
+4) Localizar el robot  << MUY IMPORTANTE >>
+------------------------------------------
+Si AMCL tiene el robot mal colocado o girado 180 grados, el robot va a los
+sitios equivocados (p. ej. va a C1 creyendo que esta en C6).
+Opcion A (recomendada): poner el robot A MANO en "CASA": centro del cruce,
+  en medio del pasillo principal a la altura de la entrada del pasillo lateral,
+  MIRANDO HACIA EL PASILLO LATERAL. Y lanzar la patrulla con "casa" (paso 5).
+Opcion B: 2D Pose Estimate en RViz hasta que los puntos del laser caigan justo
+  encima de las paredes del mapa (comprobar bien la orientacion de la flecha).
+
+5) Lanzar la patrulla (en el ordenador)
+---------------------------------------
+    python3 patrulla.py              # vueltas sin parar
+    python3 patrulla.py 1            # una vuelta
+    python3 patrulla.py 1 C6         # una vuelta empezando en C6
+    python3 patrulla.py 1 C6 casa    # ademas fija la pose inicial en CASA
+Ctrl+C para pararla (el robot se detiene).
+
+Orden de la ruta: C5 S1 C6 S2 (pasillo sur) -> C2 N1 C1 N2 (pasillo norte)
+                  -> C4 E1 C3 E2 (pasillo lateral)
+En los cuadros (C1..C6) se para a ~0,9 m de la pared, mirando al cuadro, 5 s.
+Publica lo que hace en /patrulla/estado (YENDO X, MIRANDO Cx, CUADRO Cx revisado,
+PASILLO X ok, FALLO X) -> para conectar despues la deteccion con YOLO.
+Si Nav2 da fallo pero el robot esta a menos de 0,6 m del punto, lo da por
+llegado y corrige el giro con el Spin de Nav2.
+
+Ajustes (al principio de patrulla.py)
+-------------------------------------
+RUTA              lista de puntos: nombre, tipo, x, y (m, frame map), yaw (grados)
+CASA              pose de salida conocida (-9.0, 2.2, 0)
+TIEMPO_MIRANDO    segundos delante de cada cuadro
+DIST_LLEGADA      distancia para dar un punto por llegado aunque Nav2 falle
+
+Problemas conocidos
+-------------------
+- El robot se pierde / va al pasillo equivocado / el log del robot llena de
+  "Message Filter dropping message: frame 'laser'": hay dos fuentes de TF en el
+  mismo dominio (otro robot u otra sesion). Usar dominio 41 y relanzar con
+  lanzar_robot.sh. "ros2 node list | sort | uniq -d" tiene que salir vacio.
+- "ros2 topic pub --once /initialpose ..." a veces no llega por wifi: usar la
+  opcion "casa" de patrulla.py o el 2D Pose Estimate de RViz.
+- Todo sale "aborted": falta la TF del laser (lanzar_robot.sh la lanza).
+- Goals "rejected" / robot no responde al ping: se ha quedado sin wifi
+  (pasa al fondo de los pasillos). Acercarlo al cruce y relanzar.
+- El robot va muy cargado de CPU: por eso la patrulla usa un arbol de
+  comportamiento que solo replanifica si la ruta deja de ser valida.
