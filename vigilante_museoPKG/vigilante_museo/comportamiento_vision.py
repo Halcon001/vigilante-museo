@@ -7,22 +7,32 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import Bool, String
 
+from vigilante_museo.comun import (
+    TOPIC_ALERTA_ROPA_OSCURA,
+    TOPIC_PERSONA,
+    TOPIC_PERSONA_INFO,
+)
+from vigilante_museo.politica import debe_activar_alerta
+
 
 class ComportamientoVision(Node):
     def __init__(self):
         super().__init__('comportamiento_vision')
 
         self._topic_detecciones = self.declare_parameter(
-            'topic_detecciones', '/persona/info'
+            'topic_detecciones', TOPIC_PERSONA_INFO
         ).value
         self._topic_persona = self.declare_parameter(
-            'topic_persona', '/behavior/person_detected'
+            'topic_persona', TOPIC_PERSONA
         ).value
         self._topic_alerta = self.declare_parameter(
-            'topic_alerta', '/behavior/dark_clothing_alert'
+            'topic_alerta', TOPIC_ALERTA_ROPA_OSCURA
         ).value
         self._imagenes_seguidas = self.declare_parameter(
             'imagenes_seguidas', 5
+        ).value
+        self._fuera_de_horario = self.declare_parameter(
+            'fuera_de_horario', False
         ).value
         if self._imagenes_seguidas < 1:
             raise ValueError('imagenes_seguidas debe ser al menos 1.')
@@ -45,7 +55,8 @@ class ComportamientoVision(Node):
             f'Esperando JSON del detector en {self._topic_detecciones}; '
             f'estado de persona en {self._topic_persona}; '
             f'alerta de ropa oscura en {self._topic_alerta} '
-            f'tras {self._imagenes_seguidas} imágenes consecutivas.'
+            f'tras {self._imagenes_seguidas} imágenes consecutivas; '
+            f'fuera_de_horario={self._fuera_de_horario}.'
         )
 
     def _procesar_detecciones(self, mensaje: String):
@@ -77,12 +88,16 @@ class ComportamientoVision(Node):
         )
         persona_detectada = bool(personas_validas)
 
-        if ropa_oscura_detectada:
+        if self._fuera_de_horario and ropa_oscura_detectada:
             self._frames_ropa_oscura += 1
         else:
             self._frames_ropa_oscura = 0
 
-        alerta = self._frames_ropa_oscura >= self._imagenes_seguidas
+        alerta = debe_activar_alerta(
+            self._fuera_de_horario,
+            self._frames_ropa_oscura,
+            self._imagenes_seguidas,
+        )
         if alerta != self._alerta_activa:
             self._alerta_activa = alerta
             if alerta:

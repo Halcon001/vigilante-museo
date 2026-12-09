@@ -14,6 +14,7 @@ from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from nav2_common.launch import ReplaceString, RewrittenYaml
 
 
@@ -118,6 +119,17 @@ def generate_launch_description():
             choices=['true', 'false'],
             description='Abrir RViz para fijar la pose inicial de AMCL.',
         ),
+        DeclareLaunchArgument(
+            'fuera_de_horario',
+            default_value='false',
+            choices=['true', 'false'],
+            description='Activa la alerta de ropa oscura fuera del horario de apertura.',
+        ),
+        DeclareLaunchArgument(
+            'imagenes_seguidas',
+            default_value='5',
+            description='Imágenes consecutivas necesarias para confirmar ropa oscura.',
+        ),
         OpaqueFunction(function=_validate_map),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(nav2_launch),
@@ -151,7 +163,14 @@ def generate_launch_description():
                 'topic_detecciones': '/persona/info',
                 'topic_persona': '/behavior/person_detected',
                 'topic_alerta': '/behavior/dark_clothing_alert',
-                'imagenes_seguidas': 5,
+                'fuera_de_horario': ParameterValue(
+                    LaunchConfiguration('fuera_de_horario'),
+                    value_type=bool,
+                ),
+                'imagenes_seguidas': ParameterValue(
+                    LaunchConfiguration('imagenes_seguidas'),
+                    value_type=int,
+                ),
             }],
         ),
     ])

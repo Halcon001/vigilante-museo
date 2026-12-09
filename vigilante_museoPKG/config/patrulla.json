@@ -1,0 +1,21 @@
+{
+  "pose_casa": {
+    "x": -9.0,
+    "y": 2.2,
+    "yaw_grados": 0.0
+  },
+  "waypoints": [
+    {"nombre": "C5", "tipo": "cuadro", "x": -11.52, "y": -2.04, "yaw_grados": -179},
+    {"nombre": "S1", "tipo": "pasillo", "x": -9.42, "y": -2.14, "yaw_grados": -90},
+    {"nombre": "C6", "tipo": "cuadro", "x": -9.26, "y": -6.63, "yaw_grados": -1},
+    {"nombre": "S2", "tipo": "pasillo", "x": -9.95, "y": -9.81, "yaw_grados": 90},
+    {"nombre": "C2", "tipo": "cuadro", "x": -8.11, "y": 4.61, "yaw_grados": -3},
+    {"nombre": "N1", "tipo": "pasillo", "x": -8.54, "y": 6.59, "yaw_grados": 90},
+    {"nombre": "C1", "tipo": "cuadro", "x": -9.05, "y": 7.47, "yaw_grados": 174},
+    {"nombre": "N2", "tipo": "pasillo", "x": -8.98, "y": 10.29, "yaw_grados": -90},
+    {"nombre": "C4", "tipo": "cuadro", "x": -5.16, "y": 2.11, "yaw_grados": -92},
+    {"nombre": "E1", "tipo": "pasillo", "x": -2.90, "y": 2.35, "yaw_grados": 0},
+    {"nombre": "C3", "tipo": "cuadro", "x": 0.09, "y": 1.91, "yaw_grados": 95},
+    {"nombre": "E2", "tipo": "pasillo", "x": 2.92, "y": 1.82, "yaw_grados": 180}
+  ]
+}

@@ -3,9 +3,9 @@
 Guía para el grupo. Explica cómo arrancar **todo el paquete a la vez** con un solo comando y
 cómo añadir vuestro código para que corra en paralelo con el resto.
 
-> Esta guía complementa a [`README.md`](./README.md), que describe el paquete completo
-> (mapeo, Nav2, waypoints). Aquí solo está lo que se ha probado en el robot real:
-> **detector de personas + alerta de ropa oscura + teleoperación**.
+> Esta guía explica la prueba de **detector + alerta + teleoperación**.
+> Para iniciar la patrulla integrada con Nav2, comportamiento y alertas, usa
+> `mission.launch.py` como se describe en [`README.md`](./README.md).
 
 ---
 
@@ -42,6 +42,7 @@ corren en el portátil (YOLO no se instala en los Turtlebot).
 |---|---|
 | `detector_personas` | YOLO sobre la imagen de la webcam + láser para la distancia. Publica `/persona/*`. |
 | `comportamiento_vision` | Lee `/persona/info`. Publica si hay persona y, tras 5 imágenes seguidas con ropa oscura, una alerta. |
+| `gestor_alerta` | Publica el mensaje de alerta y activa los pitidos de la base Kobuki si están disponibles. |
 
 **No** arranca Nav2, AMCL, el mapa ni `seguir_waypoints` (todavía no se usan en esta prueba).
 La teleoperación va en otra terminal porque necesita teclado.
@@ -136,7 +137,7 @@ ros2 topic hz /scan_filtered
 ```
 
 ```bash
-# P1 – el paquete (detector + comportamiento_vision en paralelo)
+# P1 – prueba del detector y el comportamiento visual
 conda deactivate 2>/dev/null
 source /opt/ros/jazzy/setup.bash
 source ~/ws_vigilante/install/setup.bash
@@ -155,7 +156,7 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 # P3 – comprobar que funciona
 source /opt/ros/jazzy/setup.bash
 export ROS_DOMAIN_ID=$NUM
-ros2 node list                                   # /detector_personas y /comportamiento_vision
+ros2 node list                                   # detector, comportamiento y gestor de alertas
 ros2 topic echo /persona/detectada               # true si hay alguien delante
 ros2 topic echo /behavior/dark_clothing_alert    # true tras ~5 imágenes con ropa oscura
 ```
@@ -170,10 +171,28 @@ Primero probad con velocidad baja, el robot en el suelo y espacio libre alrededo
 | `topic_rgb` | `/image_raw/compressed` | topic de la webcam |
 | `topic_scan` | `/scan_filtered` | topic del láser |
 | `imagenes_seguidas` | `5` | imágenes seguidas con ropa oscura para activar la alerta |
+| `fuera_de_horario` | `false` | modo manual; `true` activa la alerta de ropa oscura |
 
 Ejemplo: `ros2 launch vigilante_museo bringup.launch.py ventana:=false imagenes_seguidas:=8`.
+Para activar la alerta de ropa oscura fuera del horario de apertura, añadid
+`fuera_de_horario:=true`; por defecto el modo está desactivado. El horario aún no
+se calcula automáticamente: hay que cambiar este argumento según corresponda.
 El detector tiene más parámetros (umbral de YOLO, brillo de "negro", distancia máxima…);
 están en `launch/detector_personas.launch.py`.
+
+### 5.4 Sistema completo: patrulla, Nav2 y alertas
+
+Con los drivers del robot ya en marcha, ejecutad desde el portátil:
+
+```bash
+ros2 launch vigilante_museo mission.launch.py \
+  fuera_de_horario:=true casa:=true
+```
+
+`casa:=true` presupone que el robot está colocado en CASA. Si se localiza con RViz,
+usad `use_rviz:=true` y `casa:=false`. Este lanzamiento inicia también la
+navegación y la patrulla; no ejecutéis a la vez `bringup.launch.py` ni otro
+controlador de Nav2.
 
 ## 6. Cómo añadir vuestro código en paralelo
 
@@ -235,13 +254,11 @@ Para el formato completo de `/persona/info` (distancia, ángulo, `ropa_negra`, `
 | `Package 'vigilante_museo' not found` | Falta `source ~/ws_vigilante/install/setup.bash` en esa terminal. |
 | Va lento | YOLO corre en CPU. Subid `cada_n_imagenes` en el launch del detector (procesa 1 de cada N imágenes). |
 
-## 8. Qué NO hay todavía
+## 8. Límites actuales
 
-- Navegación con Nav2 y waypoints: el código existe (`navigation.launch.py`,
-  `seguir_waypoints`), pero los waypoints están en desarrollo y `config/waypoints.json` está vacío.
-- Máquina de estados / behavior tree, modo día/noche y comprobación de las obras.
-- La alerta es solo un `Bool` (sin voz). Es una alerta de **ropa oscura**, no una identificación
-  de personas.
+- El modo fuera de horario se activa manualmente; todavía no hay una agenda con horas de apertura.
+- La patrulla se detiene ante cada waypoint tipo `cuadro`, pero no valida el cuadro con ArUco.
+- La ropa oscura es una señal visual, no una identificación de conducta delictiva.
 
 ## 9. Qué subir a git (y qué no)
 

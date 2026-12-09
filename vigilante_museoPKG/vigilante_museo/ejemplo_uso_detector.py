@@ -29,6 +29,8 @@ from rclpy.time import Time
 from std_msgs.msg import Bool, String
 from tf2_ros import Buffer, TransformListener
 
+from vigilante_museo.politica import debe_activar_alerta
+
 try:
     import tf2_geometry_msgs  # noqa: F401  (registra PointStamped para tf_buffer.transform)
 except ImportError:
@@ -40,6 +42,9 @@ class EjemploUsoDetector(Node):
         super().__init__('ejemplo_uso_detector')
         self.declare_parameter('imagenes_seguidas', 5)   # confirma la alerta
         self.necesarias = self.get_parameter('imagenes_seguidas').value
+        self.fuera_de_horario = self.declare_parameter(
+            'fuera_de_horario', False
+        ).value
         self.seguidas = 0
         self.alarma = False
 
@@ -65,8 +70,16 @@ class EjemploUsoDetector(Node):
                 throttle_duration_sec=2.0)
 
         # Confirmar la alerta solo si se mantiene durante varias imágenes
-        self.seguidas = self.seguidas + 1 if personas_ropa_oscura else 0
-        alarma = self.seguidas >= self.necesarias
+        self.seguidas = (
+            self.seguidas + 1
+            if self.fuera_de_horario and personas_ropa_oscura
+            else 0
+        )
+        alarma = debe_activar_alerta(
+            self.fuera_de_horario,
+            self.seguidas,
+            self.necesarias,
+        )
         if alarma != self.alarma:
             self.alarma = alarma
             if alarma:

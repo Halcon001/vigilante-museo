@@ -1,6 +1,5 @@
 """Navega por waypoints y pausa ante detecciones o perdida de vision."""
 
-import json
 import math
 import time
 from pathlib import Path
@@ -15,6 +14,10 @@ from nav2_simple_commander.robot_navigator import (
 from rclpy.executors import ExternalShutdownException
 from std_msgs.msg import Bool
 
+from vigilante_museo.comun import TOPIC_PERSONA
+from vigilante_museo.politica import debe_pausar_patulla
+from vigilante_museo.rutas import cargar_waypoints
+
 
 class NavegadorWaypoints(BasicNavigator):
     def __init__(self):
@@ -22,7 +25,7 @@ class NavegadorWaypoints(BasicNavigator):
         default_file = (
             Path(get_package_share_directory('vigilante_museo'))
             / 'config'
-            / 'waypoints.json'
+            / 'patrulla.json'
         )
         self._archivo_waypoints = Path(
             self.declare_parameter(
@@ -30,10 +33,13 @@ class NavegadorWaypoints(BasicNavigator):
             ).value
         ).expanduser()
         self._topic_persona = self.declare_parameter(
-            'topic_persona', '/behavior/person_detected'
+            'topic_persona', TOPIC_PERSONA
         ).value
         self._timeout_detecciones = self.declare_parameter(
             'timeout_detecciones_sec', 1.0
+        ).value
+        self._fuera_de_horario = self.declare_parameter(
+            'fuera_de_horario', False
         ).value
         if self._timeout_detecciones <= 0.0:
             raise ValueError('timeout_detecciones_sec debe ser positivo.')
@@ -110,14 +116,17 @@ class NavegadorWaypoints(BasicNavigator):
             time.monotonic() - self._ultima_deteccion_monotonic
             <= self._timeout_detecciones
         )
-        return reciente and not self._persona_detectada
+        return reciente and not debe_pausar_patulla(
+            self._fuera_de_horario,
+            self._persona_detectada,
+        )
 
     def _esperar_seguridad_vision(self):
         while rclpy.ok() and not self._vision_segura():
             if not self._espera_anunciada:
                 self.get_logger().warning(
                     'Robot detenido hasta recibir detecciones recientes y '
-                    'confirmar que no hay personas.'
+                    'confirmar que no hay personas fuera del horario de apertura.'
                 )
                 self._espera_anunciada = True
             rclpy.spin_once(self, timeout_sec=0.1)
@@ -125,29 +134,9 @@ class NavegadorWaypoints(BasicNavigator):
         return rclpy.ok()
 
     def _cargar_waypoints(self):
-        with self._archivo_waypoints.open(encoding='utf-8') as archivo:
-            contenido = json.load(archivo)
-        if not isinstance(contenido, dict) or not isinstance(
-            contenido.get('waypoints'), list
-        ):
-            raise ValueError(
-                'El JSON debe contener una lista "waypoints".'
-            )
-
+        waypoints = cargar_waypoints(self._archivo_waypoints)
         poses = []
-        for indice, waypoint in enumerate(contenido['waypoints'], start=1):
-            if not isinstance(waypoint, list) or len(waypoint) != 3:
-                raise ValueError(
-                    f'Waypoint {indice} debe tener formato [x, y, yaw_rad].'
-                )
-            x, y, yaw = waypoint
-            if not all(
-                isinstance(valor, (int, float)) and math.isfinite(valor)
-                for valor in (x, y, yaw)
-            ):
-                raise ValueError(
-                    f'Waypoint {indice} contiene coordenadas no finitas.'
-                )
+        for x, y, yaw in waypoints:
             pose = PoseStamped()
             pose.header.frame_id = 'map'
             pose.pose.position.x = float(x)

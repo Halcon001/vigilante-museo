@@ -44,6 +44,13 @@ from contextlib import contextmanager
 import cv2
 import numpy as np
 
+from vigilante_museo.comun import (
+    TOPIC_PERSONA_DETECTADA,
+    TOPIC_PERSONA_IMAGEN,
+    TOPIC_PERSONA_INFO,
+    TOPIC_PERSONA_POSICION,
+)
+
 CLASE_PERSONA = 0  # 'person' en COCO
 
 ROJO = (0, 0, 255)       # BGR
@@ -277,10 +284,18 @@ def main_ros():
                                          qos_profile_sensor_data)
                 fuentes.append(f"láser {p('topic_scan')}")
 
-            self.pub_hay = self.create_publisher(Bool, '/persona/detectada', 10)
-            self.pub_pos = self.create_publisher(PointStamped, '/persona/posicion', 10)
-            self.pub_info = self.create_publisher(String, '/persona/info', 10)
-            self.pub_img = self.create_publisher(Image, '/persona/imagen', 1)
+            self.pub_hay = self.create_publisher(
+                Bool, TOPIC_PERSONA_DETECTADA, 10
+            )
+            self.pub_pos = self.create_publisher(
+                PointStamped, TOPIC_PERSONA_POSICION, 10
+            )
+            self.pub_info = self.create_publisher(
+                String, TOPIC_PERSONA_INFO, 10
+            )
+            self.pub_img = self.create_publisher(
+                Image, TOPIC_PERSONA_IMAGEN, 1
+            )
             self.get_logger().info(
                 f"Escuchando {p('topic_rgb')}; distancia con: "
                 f"{', '.join(fuentes) if fuentes else 'solo estimación por altura (~)'}")

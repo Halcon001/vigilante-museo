@@ -22,9 +22,15 @@ setup(
     packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
-        ('share/' + package_name, ['package.xml', 'README.md', 'LICENSE']),
+        (
+            'share/' + package_name,
+            ['package.xml', 'README.md', 'LICENSE', 'requirements.txt'],
+        ),
         *install_resources('launch'),
         *install_resources('config'),
+        *install_resources('maps'),
+        *install_resources('simulation'),
+        *install_resources('docs'),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -36,6 +42,10 @@ setup(
         'console_scripts': [
             'comportamiento_vision = vigilante_museo.comportamiento_vision:main',
             'detector_personas = vigilante_museo.detector_personas:main_ros',
+            'gestor_alerta = vigilante_museo.gestor_alerta:main',
+            'posicion_persona_mapa = vigilante_museo.posicion_persona_mapa:main',
+            'bt_guardia = vigilante_museo.bt_guardia:main',
+            'simulacion_detecciones = vigilante_museo.simulacion_detecciones:main',
             'seguir_waypoints = vigilante_museo.seguir_waypoints:main',
         ],
     },
